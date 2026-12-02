@@ -194,7 +194,28 @@ class _BenchPageState extends State<BenchPage>
                 '${c.rasterW}×${c.rasterH}'),
             _slider('갱신 주기', c.updateIntervalMs.toDouble(), 50, 1000, 50,
                 (v) => c.setInterval(v.toInt()), '${c.updateIntervalMs}ms'),
-            const SizedBox(height: 6),
+            const SizedBox(height: 2),
+            Row(children: [
+              Container(
+                width: 7,
+                height: 7,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: c.running ? T.good : T.dim,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                c.sessionActive
+                    ? '측정 중 — ${c.mode.label.split('. ').first} · ${c.sessionRemaining}초 남음'
+                    : (c.running
+                        ? '실행 중 — ${c.mode.label.split('. ').first} · 초당 ${(1000 / c.updateIntervalMs).toStringAsFixed(1)}회 갱신'
+                        : '정지됨 — 연속 실행을 눌러야 연산이 돕니다'),
+                style: TextStyle(
+                    color: c.running ? T.text : T.dim, fontSize: 10.5),
+              ),
+            ]),
+            const SizedBox(height: 8),
             Row(children: [
               Expanded(
                 child: FilledButton.icon(

@@ -113,6 +113,10 @@ Chrome 158 · Apple Silicon macOS. 원본: [`docs/sample-result.json`](docs/samp
 open http://localhost:8777
 ```
 
+열면 바로 연산 루프가 돈다. **모드를 바꾸면 지도가 즉시 반응한다** —
+A·B 에서는 타겟과 스윕선이 끊기고, C 로 바꾸면 같은 연산량인데 부드러워진다.
+`측정 세션` 버튼은 고정 시간 동안 재서 비교표에 한 줄을 남긴다.
+
 개발 중에는:
 
 ```bash

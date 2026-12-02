@@ -81,7 +81,12 @@ class BenchController extends ChangeNotifier {
     notifyListeners();
     await _ensureWorker();
     _publish(done: false);
-    await _maybeAutoRun();
+    if (Automation.autoParam() == null) {
+      start(); // 열자마자 돌아가야 모드 전환 효과가 즉시 보인다
+    } else {
+      await _maybeAutoRun();
+      start(); // 자동 실행이 끝나도 멈춰 두지 않는다
+    }
   }
 
   void _applyUrlParams() {
@@ -178,8 +183,10 @@ class BenchController extends ChangeNotifier {
 
   // ---- 설정 변경 -----------------------------------------------------------
   void setMode(BenchMode m) {
+    if (m == mode) return;
     mode = m;
     _resetMetrics();
+    if (running) _startLoop(); // 주기 타이머를 새 모드로 다시 건다
     notifyListeners();
   }
 

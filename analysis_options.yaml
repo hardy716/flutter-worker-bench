@@ -1,0 +1,11 @@
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  errors:
+    # Flutter 3.47+ 는 package:flutter/material.dart 를 deprecate 하고 package:material_ui 를
+    # 권하지만, 이 저장소는 구버전 Flutter 에서도 바로 열리는 쪽을 택했다.
+    deprecated_member_use: ignore
+  exclude:
+    - "**/*.g.dart"
+    - build/**
+    - web/**

@@ -1,0 +1,66 @@
+{
+  "done": true,
+  "config": {
+    "gridSide": 194,
+    "gridPoints": 37636,
+    "rasterW": 2048,
+    "rasterH": 1536,
+    "rasterPixels": 3145728,
+    "updateIntervalMs": 200,
+    "sessionSeconds": 8,
+    "longTaskSupported": true
+  },
+  "results": [
+    {
+      "mode": "mainSync",
+      "label": "A. 메인 스레드 (동기)",
+      "durationSeconds": 8,
+      "avgFps": 39.75,
+      "p95FrameMs": 101.92,
+      "droppedFrames": 39,
+      "totalFrames": 318,
+      "droppedPct": 12.3,
+      "longTaskSupported": true,
+      "longTaskCount": 39,
+      "longTaskTotalMs": 3797,
+      "longTaskWorstMs": 154,
+      "workerExecMs": 97.6,
+      "endToEndMs": 97.6,
+      "updates": 40
+    },
+    {
+      "mode": "computeFn",
+      "label": "B. compute()",
+      "durationSeconds": 8,
+      "avgFps": 40.06,
+      "p95FrameMs": 105.7,
+      "droppedFrames": 40,
+      "totalFrames": 324,
+      "droppedPct": 12.3,
+      "longTaskSupported": true,
+      "longTaskCount": 39,
+      "longTaskTotalMs": 3670,
+      "longTaskWorstMs": 100,
+      "workerExecMs": 94.31,
+      "endToEndMs": 94.31,
+      "updates": 40
+    },
+    {
+      "mode": "worker",
+      "label": "C. Squadron 워커",
+      "durationSeconds": 8,
+      "avgFps": 60.13,
+      "p95FrameMs": 17.6,
+      "droppedFrames": 0,
+      "totalFrames": 480,
+      "droppedPct": 0,
+      "longTaskSupported": true,
+      "longTaskCount": 0,
+      "longTaskTotalMs": 0,
+      "longTaskWorstMs": 0,
+      "workerExecMs": 87.46,
+      "endToEndMs": 89.79,
+      "updates": 39
+    }
+  ]
+}

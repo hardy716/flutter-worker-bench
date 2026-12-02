@@ -1,0 +1,37 @@
+import 'bench_mode.dart';
+
+/// 한 번의 측정 세션 결과. 지표 표의 6개 항목에 대응한다.
+class SessionResult {
+  const SessionResult({
+    required this.mode,
+    required this.durationSeconds,
+    required this.avgFps,
+    required this.p95FrameMs,
+    required this.droppedFrames,
+    required this.totalFrames,
+    required this.longTaskCount,
+    required this.longTaskTotalMs,
+    required this.longTaskWorstMs,
+    required this.workerExecMs,
+    required this.endToEndMs,
+    required this.updates,
+    required this.longTaskSupported,
+  });
+
+  final BenchMode mode;
+  final int durationSeconds;
+
+  final double avgFps;          // 평균 FPS — 높음
+  final double p95FrameMs;      // P95 Frame Time — 매우 높음
+  final int droppedFrames;      // Dropped Frames — 매우 높음
+  final int totalFrames;
+  final int longTaskCount;      // Main Thread Long Tasks — 매우 높음
+  final double longTaskTotalMs;
+  final double longTaskWorstMs;
+  final double workerExecMs;    // Worker Execution Time — 보통
+  final double endToEndMs;      // End-to-End Latency — 높음
+  final int updates;
+  final bool longTaskSupported;
+
+  double get droppedRatio => totalFrames == 0 ? 0 : droppedFrames / totalFrames;
+}

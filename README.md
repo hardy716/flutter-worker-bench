@@ -1,0 +1,156 @@
+# Flutter Web 워커 성능 비교
+
+Flutter Web에서 **CPU 집약 연산을 메인 스레드에 두는 것과 Web Worker로 옮기는 것**이
+사용자 체감에 어떤 차이를 만드는지, 실행 중에 실시간으로 재서 비교하는 데모다.
+
+![스크린샷](docs/screenshot.png)
+
+## 왜 만들었나
+
+Flutter에서 무거운 연산은 보통 `compute()`로 감싼다. 네이티브에서는 실제로 isolate가 뜨지만,
+**웹에서는 아무 일도 일어나지 않는다.**
+
+```dart
+// flutter/lib/src/foundation/isolates.dart — 구현이 컴파일 타깃에 따라 갈린다
+import '_isolates_io.dart'
+    if (dart.library.js_interop) '_isolates_web.dart' as isolates;
+```
+
+```dart
+// _isolates_io.dart — 네이티브: 진짜 isolate
+return Isolate.run<R>(() => callback(message), debugName: debugLabel);
+
+// _isolates_web.dart — 웹: 턴 한 번 양보하고 메인 스레드에서 그대로 실행
+await null;
+return callback(message);
+```
+
+`dart:isolate`를 직접 쓰는 길도 막혀 있다. 웹 계열 타깃은 patch에서 예외를 던진다.
+
+| 타깃 | `Isolate.spawn` |
+|---|---|
+| VM (네이티브) | VM external `Isolate_spawnFunction` → 실제 생성 |
+| dart2js | `throw UnsupportedError("Isolate.spawn")` |
+| Wasm | `throw UnsupportedError("Isolate.spawn")` |
+| DDC | `_unsupported()` |
+
+> 확인 환경: Flutter 3.50.1 · Dart 3.14.0
+
+그래서 웹에서는 **브라우저의 Web Worker**를 써야 하고, 네이티브와 코드를 한 벌로 유지하려면
+그 분기를 빌드 단계로 밀어내야 한다. 이 저장소는 [Squadron](https://pub.dev/packages/squadron)으로
+그렇게 하고, **효과를 숫자로 보여준다.**
+
+## 측정 지표
+
+| 측정 지표 | 중요도 | 측정 목적 | 구현 |
+|---|---|---|---|
+| 평균 FPS | 높음 | 전반적인 화면 응답성 확인 | 연속 프레임의 vsync 간격 |
+| P95 Frame Time | 매우 높음 | 순간적인 프레임 지연 확인 | vsync 간격의 95 백분위 |
+| Dropped Frames | 매우 높음 | 실제 화면 끊김 확인 | 간격 25ms(예산 1.5배) 초과 프레임 수 |
+| Main Thread Long Tasks | 매우 높음 | Web 메인 스레드의 장시간 차단 여부 확인 | 브라우저 `PerformanceObserver('longtask')` |
+| Worker Execution Time | 보통 | 백그라운드 연산 수행 시간 확인 | 워커 내부 `Stopwatch` |
+| End-to-End Latency | 높음 | 워커 도입에 따른 전체 처리 비용 확인 | 요청 → 결과 수신 |
+
+### 프레임 측정에서 주의한 점
+
+Flutter의 `FrameTiming.totalSpan`은 **그 프레임을 만드는 데 든 비용**이라,
+메인 스레드가 막혀 **프레임이 아예 생성되지 않은 구간은 잡지 못한다.**
+실제로 `totalSpan`으로 재면 메인 스레드를 26ms씩 막아도 "60fps, 끊김 없음"으로 나온다.
+
+그래서 이 저장소는 연속한 프레임의 **vsync 타임스탬프 간격**을 1차 지표로 쓴다.
+`totalSpan`은 `build p95`로 따로 병기한다.
+
+## 측정 결과
+
+격자 194×194(37,636점) → 래스터 2048×1536(3,145,728px), 갱신 200ms, 8초 세션.
+Chrome 158 · Apple Silicon macOS. 원본: [`docs/sample-result.json`](docs/sample-result.json)
+
+| 지표 | A. 메인 스레드 (동기) | B. `compute()` | C. Squadron 워커 |
+|---|---|---|---|
+| 평균 FPS | 39.8 | 40.1 | **60.1** |
+| P95 Frame Time | 101.9 ms | 105.7 ms | **17.6 ms** |
+| Dropped Frames | 39 / 318 (12.3%) | 40 / 324 (12.3%) | **0 / 480 (0%)** |
+| Main Thread Long Tasks | 39회 · 3,797 ms | 39회 · 3,670 ms | **0회** |
+| Worker Execution Time | 97.6 ms | 94.3 ms | 87.5 ms |
+| End-to-End Latency | 97.6 ms | 94.3 ms | 89.8 ms |
+
+**읽는 법**
+
+- **`compute()`는 웹에서 해결책이 아니다.** B가 A와 사실상 같다 — SDK 소스가 예고한 그대로다.
+- **8초 중 3.8초 동안 메인 스레드가 막혀 있었다.** Long Task 39회 × 평균 97ms.
+  워커로 옮기면 0회가 된다.
+- **평균 FPS만 보면 놓친다.** 가벼운 부하(래스터 1024)에서는 세 모드 모두 60fps로 나오지만,
+  P95 Frame Time은 32.6ms vs 17.1ms, 늦은 프레임은 16.4% vs 0%로 갈린다.
+  지표 표에서 P95와 Dropped Frames가 "매우 높음"인 이유가 여기서 드러난다.
+- **총 연산 시간은 줄지 않는다.** Worker Execution Time은 세 모드가 비슷하다.
+  워커의 이득은 "더 빨라진다"가 아니라 **"UI를 붙잡지 않는다"** 는 것이다.
+
+## 실행
+
+```bash
+./tool/build_web.sh                      # 코드 생성 → 워커 JS 컴파일 → 웹 빌드
+(cd build/web && python3 -m http.server 8777)
+open http://localhost:8777
+```
+
+개발 중에는:
+
+```bash
+flutter pub get
+dart run build_runner build
+dart compile js lib/worker/gis_service.web.g.dart -O2 \
+  -o web/workers/gis_service.web.g.dart.js
+flutter run -d chrome
+```
+
+> 워커 JS 컴파일을 빠뜨리면 **런타임에야** 실패가 드러난다(화면에 워커 시작 실패가 표시된다).
+> 그래서 모든 단계를 `tool/build_web.sh` 한 명령에 묶었다.
+
+### URL 파라미터
+
+링크 하나로 같은 조건을 재현할 수 있다.
+
+| 파라미터 | 의미 | 예 |
+|---|---|---|
+| `mode` | `main` · `compute` · `worker` | `?mode=worker` |
+| `raster` | 래스터 가로 (세로는 3:4) | `?raster=2048` |
+| `grid` | 격자 한 변 | `?grid=194` |
+| `interval` | 갱신 주기(ms) | `?interval=200` |
+| `seconds` | 세션 길이(초) | `?seconds=8` |
+| `auto` | `all`=세 모드 차례로, `1`=현재 모드만 | `?auto=all` |
+
+```
+http://localhost:8777/?auto=all&seconds=8&raster=2048&interval=200
+```
+
+자동 실행이 끝나면 결과가 `window.benchResults`(JSON 문자열)에 들어간다.
+헤드리스 브라우저로 긁어 CI에 붙이거나 수치를 갱신할 수 있다.
+
+## 구조
+
+```
+lib/
+├── core/gis_workload.dart        순수 연산 — 메인 스레드와 워커가 같은 코드를 쓴다
+├── worker/gis_service.dart       @SquadronService — 타깃별 진입점이 생성된다
+├── metrics/
+│   ├── frame_sampler.dart        vsync 간격 기반 FPS · P95 · 늦은 프레임
+│   ├── long_task_observer.dart   PerformanceObserver('longtask')
+│   └── rolling_stats.dart        롤링 윈도우 · 백분위
+├── bench/
+│   ├── bench_controller.dart     모드 전환 · 세션 실행 · 지표 수집
+│   └── automation.dart           URL 파라미터 · 결과 JSON 내보내기
+└── ui/                           실시간 대시보드
+```
+
+워크로드는 관제 화면의 기상 레이어 갱신을 재구성한 것이다 —
+성긴 바람벡터 격자를 화면 해상도로 쌍선형 보간해 RGBA 래스터를 만든다.
+메인 스레드와 워커가 **같은 함수**를 호출하므로, 비교되는 것은 연산이 아니라 **실행 공간**이다.
+
+## 한계
+
+- **합성 워크로드다.** 실제 제품 코드가 아니라 같은 형태·규모로 재구성한 연산이다.
+- **절대 수치는 기기·브라우저에 따라 달라진다.** 모드 간 **비교**가 이 저장소의 주장이다.
+- **Long Task는 50ms 임계가 있다.** 래스터 1024(연산 ~26ms)에서는 Long Task가 0으로 나오지만
+  프레임은 이미 끊긴다. 임계 아래의 차단은 P95 Frame Time으로 봐야 한다.
+- **Safari는 `longtask`를 보고하지 않는다.** 해당 카드는 "미지원"으로 표시된다.
+- **WASM 워커 경로는 포함하지 않았다.** Squadron은 지원하지만 이 데모는 JS 워커만 컴파일한다.

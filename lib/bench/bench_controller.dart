@@ -288,7 +288,11 @@ class BenchController extends ChangeNotifier {
       refreshHz: frames.refreshHz,
     );
     sessionActive = false;
-    stop();
+    // 멈추면 부하가 사라져 실시간 FPS 가 유휴 수준(= 워커 모드처럼)으로 올라간다.
+    // 라디오는 A 인데 지표는 C 처럼 보이게 되므로, 측정이 끝나도 계속 돌린다.
+    // 기록된 결과는 위에서 이미 확정됐으므로 영향받지 않는다.
+    _resetMetrics();
+    _startLoop();
     _publish(done: false);
     notifyListeners();
   }

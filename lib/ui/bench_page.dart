@@ -82,7 +82,7 @@ class _BenchPageState extends State<BenchPage>
             child: Text(
               '격자 ${c.gridSide}×${c.gridSide} (${c.gridPoints} pts) → '
               '래스터 ${c.rasterW}×${c.rasterH} (${c.rasterPixels} px) · '
-              '갱신 ${c.updateIntervalMs}ms · 디스플레이 ${c.frames.refreshHz.toInt()}Hz',
+              '갱신 ${c.updateIntervalMs}ms · 유휴 실측 ${c.frames.refreshHz.toInt()}Hz',
               style: const TextStyle(color: T.dim, fontSize: 11.5),
             ),
           ),
@@ -277,7 +277,7 @@ class _BenchPageState extends State<BenchPage>
             title: 'P95 Frame Time',
             value: f.p95Ms.toStringAsFixed(1),
             unit: 'ms',
-            sub: '예산 ${budget.toStringAsFixed(1)}ms (${hz.toInt()}Hz) · '
+            sub: '예산 ${budget.toStringAsFixed(1)}ms (유휴 ${hz.toInt()}Hz) · '
                 'p50 ${f.p50Ms.toStringAsFixed(1)} · build p95 ${f.buildP95Ms.toStringAsFixed(1)}',
             purpose: '순간적인 프레임 지연 확인',
             importance: Importance.veryHigh,

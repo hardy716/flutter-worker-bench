@@ -76,7 +76,8 @@ class Automation {
             'longTaskCount': r.longTaskCount,
             'longTaskTotalMs': _r(r.longTaskTotalMs, 1),
             'longTaskWorstMs': _r(r.longTaskWorstMs, 1),
-            'workerExecMs': _r(r.workerExecMs, 2),
+            'workerExecMs':
+                r.workerExecMs == null ? null : _r(r.workerExecMs!, 2),
             'endToEndMs': _r(r.endToEndMs, 2),
             'updates': r.updates,
           },

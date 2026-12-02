@@ -275,6 +275,7 @@ class _BenchPageState extends State<BenchPage>
     final f = c.frames;
     final budget = f.budgetMs;
     final hz = f.refreshHz;
+    final isWorker = c.mode == BenchMode.worker;
     Color fpsColor(double v) =>
         v >= hz * 0.92 ? T.good : (v >= hz * 0.67 ? T.warn : T.bad);
     Color msColor(double v) =>
@@ -339,9 +340,12 @@ class _BenchPageState extends State<BenchPage>
         Expanded(
           child: MetricCard(
             title: 'Worker Execution Time',
-            value: c.workerExec.mean.toStringAsFixed(1),
-            unit: 'ms',
-            sub: c.mode == BenchMode.worker ? '워커 내부 측정' : '메인 스레드 연산 시간',
+            value: isWorker ? c.workerExec.mean.toStringAsFixed(1) : '—',
+            unit: isWorker ? 'ms' : '해당 없음',
+            sub: isWorker
+                ? '워커 내부 측정 · E2E 와의 차이 '
+                    '${(c.e2e.mean - c.workerExec.mean).toStringAsFixed(1)}ms 가 경계 비용'
+                : '워커가 없어 측정 대상이 없다',
             purpose: '백그라운드 연산 수행 시간 확인',
             importance: Importance.normal,
           ),

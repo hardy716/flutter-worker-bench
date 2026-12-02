@@ -278,7 +278,7 @@ class BenchController extends ChangeNotifier {
       longTaskCount: longTasks.count,
       longTaskTotalMs: longTasks.totalMs,
       longTaskWorstMs: longTasks.worstMs,
-      workerExecMs: workerExec.mean,
+      workerExecMs: mode == BenchMode.worker ? workerExec.mean : null,
       endToEndMs: e2e.mean,
       updates: _updates,
       longTaskSupported: longTaskSupported,
@@ -309,21 +309,19 @@ class BenchController extends ChangeNotifier {
     _phase += 0.08;
     final sw = Stopwatch()..start();
     Uint8List? pixels;
-    double execMs = 0;
+    // 워커 내부 연산 시간. 워커가 없는 모드에서는 잴 대상이 없다 —
+    // 메인 스레드에서 재면 End-to-End Latency 와 같은 구간이라 의미가 없다.
+    double? execMs;
 
     try {
       switch (mode) {
         case BenchMode.mainSync:
-          final inner = Stopwatch()..start();
           pixels = GisWorkload.renderLayer(
               _grid, gridSide, gridSide, rasterW, rasterH, _phase);
-          execMs = inner.elapsedMicroseconds / 1000.0;
 
         case BenchMode.computeFn:
-          final inner = Stopwatch()..start();
           pixels = await compute(_computeEntry,
               <Object?>[_grid, gridSide, gridSide, rasterW, rasterH, _phase]);
-          execMs = inner.elapsedMicroseconds / 1000.0;
 
         case BenchMode.worker:
           final w = _worker;
@@ -346,7 +344,7 @@ class BenchController extends ChangeNotifier {
     sw.stop();
     final now = DateTime.now().microsecondsSinceEpoch;
     e2e.add(sw.elapsedMicroseconds / 1000.0, now);
-    workerExec.add(execMs, now);
+    if (execMs != null) workerExec.add(execMs, now);
     _updates += 1;
 
     if (pixels != null) await _decode(pixels);

@@ -32,7 +32,8 @@ class SessionResult {
   final int longTaskCount;      // Main Thread Long Tasks — 매우 높음
   final double longTaskTotalMs;
   final double longTaskWorstMs;
-  final double workerExecMs;    // Worker Execution Time — 보통
+  /// Worker Execution Time — 보통. 워커 모드가 아니면 null (측정 대상 없음)
+  final double? workerExecMs;
   final double endToEndMs;      // End-to-End Latency — 높음
   final int updates;
   final bool longTaskSupported;

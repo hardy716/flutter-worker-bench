@@ -37,7 +37,8 @@ class ComparisonTable extends StatelessWidget {
           (r) => r.longTaskSupported
               ? '${r.longTaskCount}회 · ${fmt(r.longTaskTotalMs, 0)}ms'
               : '미지원', false),
-      ('Worker Execution Time', (r) => '${fmt(r.workerExecMs)} ms', false),
+      ('Worker Execution Time',
+          (r) => r.workerExecMs == null ? '—' : '${fmt(r.workerExecMs!)} ms', false),
       ('End-to-End Latency', (r) => '${fmt(r.endToEndMs)} ms', false),
       ('갱신 횟수', (r) => '${r.updates} / ${r.expectedUpdates}', true),
     ];

@@ -76,6 +76,9 @@ class BenchController extends ChangeNotifier {
     _uiTimer = Timer.periodic(const Duration(milliseconds: 250), (_) {
       if (hasListeners) notifyListeners();
     });
+    // 부하를 걸기 전에 유휴 상태에서 주사율을 잰다
+    await frames.calibrate();
+    notifyListeners();
     await _ensureWorker();
     _publish(done: false);
     await _maybeAutoRun();
@@ -134,6 +137,8 @@ class BenchController extends ChangeNotifier {
           'updateIntervalMs': updateIntervalMs,
           'sessionSeconds': sessionSeconds,
           'longTaskSupported': longTaskSupported,
+          'refreshHz': frames.refreshHz,
+          'frameBudgetMs': double.parse(frames.budgetMs.toStringAsFixed(2)),
         },
       );
 
@@ -273,6 +278,7 @@ class BenchController extends ChangeNotifier {
       rasterW: rasterW,
       rasterH: rasterH,
       intervalMs: updateIntervalMs,
+      refreshHz: frames.refreshHz,
     );
     sessionActive = false;
     stop();

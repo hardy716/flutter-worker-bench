@@ -19,6 +19,7 @@ class SessionResult {
     required this.rasterW,
     required this.rasterH,
     required this.intervalMs,
+    required this.refreshHz,
   });
 
   final BenchMode mode;
@@ -38,6 +39,7 @@ class SessionResult {
   final int rasterW;
   final int rasterH;
   final int intervalMs;
+  final double refreshHz;
 
   /// 설정한 주기대로라면 나왔어야 할 갱신 횟수
   int get expectedUpdates =>

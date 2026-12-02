@@ -66,6 +66,7 @@ class Automation {
             'mode': r.mode.name,
             'label': r.mode.label,
             'durationSeconds': r.durationSeconds,
+            'refreshHz': r.refreshHz,
             'avgFps': _r(r.avgFps, 2),
             'p95FrameMs': _r(r.p95FrameMs, 2),
             'droppedFrames': r.droppedFrames,

@@ -29,7 +29,47 @@ class FrameSampler {
   double sessionWorstMs = 0;
   int _sessionSpanUs = 0;
 
-  static const double budgetMs = 1000 / 60;
+  /// 60Hz 가정값. 실제 예산은 [budgetMs] 가 감지한 주사율로 계산한다.
+  static const double fallbackBudgetMs = 1000 / 60;
+
+  /// 흔한 주사율 — 측정값을 여기로 스냅해 잡음을 없앤다.
+  static const _knownHz = <double>[60, 75, 90, 100, 120, 144, 165, 240];
+
+  double? _calibratedHz;
+
+  /// 보정된 주사율(Hz). 보정 전에는 60 을 쓴다.
+  ///
+  /// 부하가 걸린 중에는 재지 않는다 — 메인 스레드가 막히면 긴 간격 뒤에 따라잡는
+  /// 짧은 간격이 몰려 실제보다 높은 주사율로 읽힌다(60Hz 화면이 75Hz 로 나왔다).
+  /// 그래서 **시작 직후 유휴 상태에서 한 번만** 재고 고정한다.
+  double get refreshHz => _calibratedHz ?? 60;
+
+  bool get isCalibrated => _calibratedHz != null;
+
+  /// 유휴 상태에서 프레임 간격을 모아 주사율을 정한다.
+  /// 호출 시점에 애니메이션이 돌고 있어야 하고, 연산 부하는 없어야 한다.
+  Future<void> calibrate({
+    Duration window = const Duration(milliseconds: 1500),
+  }) async {
+    intervalMs.clear();
+    _lastVsyncUs = null;
+    await Future<void>.delayed(window);
+    if (intervalMs.length < 20) return; // 표본 부족 — 60 유지
+    final hz = 1000 / intervalMs.percentile(0.5);
+    if (hz < 30 || hz > 300) return;   // 탭이 백그라운드였던 경우 등
+    var best = _knownHz.first;
+    for (final k in _knownHz) {
+      if ((k - hz).abs() < (best - hz).abs()) best = k;
+    }
+    _calibratedHz = best;
+    resetSession();
+  }
+
+  /// 이 디스플레이의 프레임 예산
+  double get budgetMs => 1000 / refreshHz;
+
+  /// 이 간격을 넘으면 "늦은 프레임" 으로 본다 (예산의 1.5배)
+  double get lateMs => budgetMs * 1.5;
 
   void attach() {
     if (_attached) return;
@@ -72,7 +112,7 @@ class FrameSampler {
           // 간격이 예산의 1.5배(25ms)를 넘은 프레임 = 눈에 띄게 늦게 나온 프레임.
           // vsync 타임스탬프가 흔들릴 수 있어 "건너뛴 슬롯 수"를 추정하기보다
           // **늦은 프레임의 개수**를 센다. 정의가 단순하고 과장되지 않는다.
-          if (gapMs > budgetMs * 1.5) sessionDropped += 1;
+          if (gapMs > lateMs) sessionDropped += 1;
         }
       }
       _lastVsyncUs = vsyncUs;

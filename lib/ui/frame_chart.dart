@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 
-import '../metrics/frame_sampler.dart';
 import 'theme.dart';
 
 /// 최근 프레임 시간 추이. 예산선(16.67ms)을 넘는 막대는 붉게 칠한다.
 class FrameChart extends StatelessWidget {
-  const FrameChart({super.key, required this.samples});
+  const FrameChart({super.key, required this.samples, required this.lateMs});
   final List<double> samples;
+
+  /// 이 값을 넘으면 늦은 프레임 — 감지한 주사율에서 계산된다
+  final double lateMs;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -20,12 +22,13 @@ class FrameChart extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('최근 프레임 간격 — 붉은 막대 = 25ms 초과(늦은 프레임)',
-                style: TextStyle(color: T.dim, fontSize: 10.5)),
+            Text(
+                '최근 프레임 간격 — 붉은 막대 = ${lateMs.toStringAsFixed(1)}ms 초과(늦은 프레임)',
+                style: const TextStyle(color: T.dim, fontSize: 10.5)),
             const SizedBox(height: 6),
             Expanded(
               child: CustomPaint(
-                painter: _ChartPainter(samples),
+                painter: _ChartPainter(samples, lateMs),
                 size: Size.infinite,
               ),
             ),
@@ -35,13 +38,12 @@ class FrameChart extends StatelessWidget {
 }
 
 class _ChartPainter extends CustomPainter {
-  _ChartPainter(this.samples);
+  _ChartPainter(this.samples, this.lateMs);
   final List<double> samples;
+  final double lateMs;
 
   @override
   void paint(Canvas canvas, Size size) {
-    const budget = FrameSampler.budgetMs;
-    const lateMs = budget * 1.5; // '늦은 프레임' 정의와 같은 기준
     // 눈금은 예산의 4배까지, 실제 최대값이 더 크면 그에 맞춘다
     var scale = lateMs * 2;
     for (final s in samples) {

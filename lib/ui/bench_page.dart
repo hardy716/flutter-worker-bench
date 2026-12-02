@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../bench/bench_controller.dart';
 import '../bench/bench_mode.dart';
-import '../metrics/frame_sampler.dart';
 import 'comparison_table.dart';
 import 'frame_chart.dart';
 import 'map_canvas.dart';
@@ -53,7 +52,7 @@ class _BenchPageState extends State<BenchPage>
                     const SizedBox(height: 10),
                     Expanded(child: MapCanvas(layer: c.image, t: c.sceneT)),
                     const SizedBox(height: 10),
-                    FrameChart(samples: c.frames.intervalMs.values),
+                    FrameChart(samples: c.frames.intervalMs.values, lateMs: c.frames.lateMs),
                   ],
                 ),
               );
@@ -83,7 +82,7 @@ class _BenchPageState extends State<BenchPage>
             child: Text(
               '격자 ${c.gridSide}×${c.gridSide} (${c.gridPoints} pts) → '
               '래스터 ${c.rasterW}×${c.rasterH} (${c.rasterPixels} px) · '
-              '갱신 ${c.updateIntervalMs}ms',
+              '갱신 ${c.updateIntervalMs}ms · 디스플레이 ${c.frames.refreshHz.toInt()}Hz',
               style: const TextStyle(color: T.dim, fontSize: 11.5),
             ),
           ),
@@ -253,9 +252,10 @@ class _BenchPageState extends State<BenchPage>
 
   Widget _metrics() {
     final f = c.frames;
-    const budget = FrameSampler.budgetMs;
+    final budget = f.budgetMs;
+    final hz = f.refreshHz;
     Color fpsColor(double v) =>
-        v >= 55 ? T.good : (v >= 40 ? T.warn : T.bad);
+        v >= hz * 0.92 ? T.good : (v >= hz * 0.67 ? T.warn : T.bad);
     Color msColor(double v) =>
         v <= budget ? T.good : (v <= budget * 2 ? T.warn : T.bad);
 
@@ -277,7 +277,8 @@ class _BenchPageState extends State<BenchPage>
             title: 'P95 Frame Time',
             value: f.p95Ms.toStringAsFixed(1),
             unit: 'ms',
-            sub: '예산 ${budget.toStringAsFixed(1)}ms · p50 ${f.p50Ms.toStringAsFixed(1)} · build p95 ${f.buildP95Ms.toStringAsFixed(1)}',
+            sub: '예산 ${budget.toStringAsFixed(1)}ms (${hz.toInt()}Hz) · '
+                'p50 ${f.p50Ms.toStringAsFixed(1)} · build p95 ${f.buildP95Ms.toStringAsFixed(1)}',
             purpose: '순간적인 프레임 지연 확인',
             importance: Importance.veryHigh,
             valueColor: msColor(f.p95Ms),
@@ -291,7 +292,7 @@ class _BenchPageState extends State<BenchPage>
             title: 'Dropped Frames',
             value: '${f.sessionDropped}',
             unit: '/ ${f.sessionFrames}',
-            sub: '간격 25ms 초과 프레임 · ${(f.droppedRatio * 100).toStringAsFixed(1)}%',
+            sub: '간격 ${f.lateMs.toStringAsFixed(1)}ms 초과 · ${(f.droppedRatio * 100).toStringAsFixed(1)}%',
             purpose: '실제 화면 끊김 확인',
             importance: Importance.veryHigh,
             valueColor: f.droppedRatio > 0.1 ? T.bad : T.good,

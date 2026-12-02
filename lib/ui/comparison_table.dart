@@ -64,7 +64,8 @@ class ComparisonTable extends StatelessWidget {
                 Text(
                     '${results.values.first.durationSeconds}초 · '
                     '${results.values.first.rasterW}×${results.values.first.rasterH} · '
-                    '${results.values.first.intervalMs}ms',
+                    '${results.values.first.intervalMs}ms · '
+                    '${results.values.first.refreshHz.toInt()}Hz',
                     style: const TextStyle(color: T.dim, fontSize: 10.5)),
               ],
             ),

@@ -39,7 +39,7 @@ class ComparisonTable extends StatelessWidget {
               : '미지원', false),
       ('Worker Execution Time', (r) => '${fmt(r.workerExecMs)} ms', false),
       ('End-to-End Latency', (r) => '${fmt(r.endToEndMs)} ms', false),
-      ('갱신 횟수', (r) => '${r.updates}', true),
+      ('갱신 횟수', (r) => '${r.updates} / ${r.expectedUpdates}', true),
     ];
 
     return Container(
@@ -61,11 +61,21 @@ class ComparisonTable extends StatelessWidget {
                           fontSize: 12.5,
                           fontWeight: FontWeight.w600)),
                 ),
-                Text('${results.values.first.durationSeconds}초 세션',
+                Text(
+                    '${results.values.first.durationSeconds}초 · '
+                    '${results.values.first.rasterW}×${results.values.first.rasterH} · '
+                    '${results.values.first.intervalMs}ms',
                     style: const TextStyle(color: T.dim, fontSize: 10.5)),
               ],
             ),
           ),
+          if (modes.any((m) => results[m]!.updateStarved))
+            _warn('갱신 횟수가 설정한 주기에 크게 못 미칩니다. '
+                '탭을 백그라운드에 두면 브라우저가 타이머를 늦춥니다 — '
+                '탭을 앞에 둔 채로 다시 측정하세요.'),
+          if (!results.values.first.longTaskSupported)
+            _warn('이 브라우저는 longtask 를 보고하지 않습니다 (Safari·Firefox). '
+                'Main Thread Long Tasks 를 보려면 Chrome 에서 여세요.'),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: DataTable(
@@ -108,6 +118,25 @@ class ComparisonTable extends StatelessWidget {
     );
   }
 
+  Widget _warn(String text) => Container(
+        margin: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: T.warn.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: T.warn.withValues(alpha: 0.35)),
+        ),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Icon(Icons.info_outline, size: 13, color: T.warn),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(text,
+                style: const TextStyle(
+                    color: T.warn, fontSize: 10.5, height: 1.35)),
+          ),
+        ]),
+      );
+
   /// 같은 행에서 가장 좋은 값에 색을 준다. 비교가 한눈에 되도록.
   Color _tint(String name, Map<BenchMode, SessionResult> rs, BenchMode m,
       bool higherBetter) {
@@ -128,6 +157,10 @@ class ComparisonTable extends StatelessWidget {
                               : all.reduce((a, b) => a < b ? a : b);
     final worst = higherBetter ? all.reduce((a, b) => a < b ? a : b)
                                : all.reduce((a, b) => a > b ? a : b);
+    // 세 값이 사실상 같은데 하나를 초록, 하나를 빨강으로 칠하면 없는 차이를
+    // 있는 것처럼 보이게 한다. 상대 차이가 5% 미만이면 색을 주지 않는다.
+    final scale = best.abs() < 1e-9 ? 1.0 : best.abs();
+    if ((worst - best).abs() / scale < 0.05) return T.text;
     if (mine == best) return T.good;
     if (mine == worst) return T.bad;
     return T.text;

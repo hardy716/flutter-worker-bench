@@ -31,9 +31,11 @@ class BenchController extends ChangeNotifier {
   // ---- 설정 ----------------------------------------------------------------
   BenchMode mode = BenchMode.mainSync;
   int gridSide = 194;        // 194x194 = 37,636 격자점
-  int rasterW = 1024;
-  int rasterH = 768;
-  int updateIntervalMs = 100;
+  // 기본값은 "차이가 바로 보이는" 쪽으로 둔다. 래스터 1024(연산 약 25ms)에서는
+  // 끊김이 전체 프레임의 2% 수준이라 P95(상위 5%)가 걸러내 버린다.
+  int rasterW = 1536;
+  int rasterH = 1152;
+  int updateIntervalMs = 150;
   int sessionSeconds = 10;
 
   // ---- 상태 ----------------------------------------------------------------
@@ -268,6 +270,9 @@ class BenchController extends ChangeNotifier {
       endToEndMs: e2e.mean,
       updates: _updates,
       longTaskSupported: longTaskSupported,
+      rasterW: rasterW,
+      rasterH: rasterH,
+      intervalMs: updateIntervalMs,
     );
     sessionActive = false;
     stop();
